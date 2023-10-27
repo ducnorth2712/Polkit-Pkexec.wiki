@@ -44,3 +44,38 @@ Khi đó stack frame của hàm main() sẽ được biểu diễn như sau:
 Chương trình pkexec như đã phân tích ở trên sẽ viết lại envp[0] từ exploit thành GCONV_PATH=./exploit - một biến môi trường mới. Tiếp theo, tại bước validate các biến môi trường mà chúng ta cung cấp, từ envp[0] đến envp[2]. Tại envp[2], ví dụ ta đặt SHELL=/not/in/etc/shells, khi đó qua bước validate thì chương trình sẽ xác nhận đây không phải một SHELL path hợp lệ, do đó sẽ trigger hàm g_printerr() để in ra lỗi. Hàm g_printerr() sẽ nhảy đến envp[3], thấy CHARSET=NOT_UTF8, không phải là UTF-8, do đó nó lại trigger tiếp hàm iconv_open() để giúp nó chuyển dạng encoding của thông báo lỗi về dạng NOT_UTF8. Hàm iconv_open() sẽ tham chiếu đến conversion file, được quy định là sẽ nằm ở biến môi trường GCONV_PATH. Mà GCONV_PATH lại chứa đường dẫn mã khai thác mà ta đã đặt từ trước, do iconv_open() sẽ nạp vào mã khai thác vào và thực thi nó, đồng nghĩa là chúng ta đã leo root thành công. 
 
 
+***
+
+các bước thực hiện 
+
+
+***
+
+Như đã phân tích các luồng thực hiện code của polkit, chúng ta sẽ có ý tưởng như sau :
+* Biến argv thành một mảng trống chỉ có 1 phần tử NULL.
+
+![image](https://github.com/ducnorth2712/Polkit-Pkexec/assets/112828799/b9c82655-01ba-4cd8-8dd5-86e4d213ba4f)
+
+* Đẩy vào mảng envp các giá trị như sau: {“exploit”, “PATH=GCONV_PATH=.”, “SHELL=<an arbitrary excutable file>”, “CHARSET=<something other than "UTF- 
+  8">”, NULL}.
+
+![image](https://github.com/ducnorth2712/Polkit-Pkexec/assets/112828799/5276e0e4-cb46-4730-9533-03803cfb2144)
+
+* Tạo một đường dẫn có tên là GCONV_PATH=..
+
+![image](https://github.com/ducnorth2712/Polkit-Pkexec/assets/112828799/153794cc-b889-4343-bda2-6c0a2bbed77b)
+
+* Tạo một file thực thi trong đường dẫn GCONV_PATH=., giả sử nó tên là exploit, và trong đấy chứa các câu lệnh ta cần chạy với quyền root như bash chẳng 
+  hạn, để đường dẫn cuối cùng sẽ là GCONV_PATH=./exploit.
+
+![image](https://github.com/ducnorth2712/Polkit-Pkexec/assets/112828799/23e08121-bf5f-4346-bb92-c3973189eb35)
+
+Với user ducnorth, sau khi chạy command id
+
+![image](https://github.com/ducnorth2712/Polkit-Pkexec/assets/112828799/108a05e9-16e3-4b68-affc-be649499c77b)
+
+Sau khi thực hiện leo quyền 
+
+![image](https://github.com/ducnorth2712/Polkit-Pkexec/assets/112828799/591cca0f-a308-418f-aaf7-ad8af342f82a)
+
+
